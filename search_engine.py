@@ -34,10 +34,15 @@ class Search_engine:
         mapping = str.maketrans("", "", self.punctuations)
         cleaned_text = content.translate(mapping).lower()
         tokens = cleaned_text.split()
-        if is_set:
-            return set(tokens)
-        else:
-            return tokens
+        min_gram = 3
+        max_gram = 6
+        terms = {}
+        for position, token in enumerate(tokens):
+            for window_length in range(min_gram, min(max_gram, len(token) + 1)):
+                gram = token[:window_length]
+                terms.setdefault(gram, set([]))
+                terms[gram].add(position)
+        return terms, len(tokens)
 
     def set_index_loc(self, dir_path:str):
         self.index_path = Path(f"{dir_path}/index")
@@ -49,23 +54,14 @@ class Search_engine:
 
 
     def index_file(self, id:str, content:str):
-        tokens = self._tokenize(content)
+        tokens, doc_length = self._tokenize(content)
         with open(f"{self.files_info_path}/files_info.json", "r") as f:
             files_info_data = json.load(f)
-        files_info_data[id] = len(tokens)
+        files_info_data[id] = doc_length
         with open(f"{self.files_info_path}/files_info.json", "w") as f:
             json.dump(files_info_data, f, indent=4)
-        index = 0
-        #{token1: [index], token2: [index]}
-        indexed_tokens = {}
-        for token in tokens:
-            if not token in indexed_tokens:
-                indexed_tokens[token] = [index]
-            else:
-                indexed_tokens[token].append(index)
-            index += 1
-        #
-        for token, values in indexed_tokens.items():
+        for token, values in tokens.items():
+            values = list(values)
             hash = self._hash_term(token)
             if Path(f"{self.index_path}/{hash}.json").is_file():
                 with open(f"{self.index_path}/{hash}.json", "r") as f:
@@ -81,7 +77,7 @@ class Search_engine:
                     json.dump(data, f, indent=4)
 
     def  update_index(self, id:str, old_content:str, new_content:str):
-        old_tokens = self._tokenize(old_content)
+        old_tokens, _ = self._tokenize(old_content)
         for token in old_tokens:
             hash = self._hash_term(token)
             with open(f"{self.index_path}/{hash}.json", "r") as f:
@@ -93,7 +89,7 @@ class Search_engine:
         self.index_file(id, new_content)
 
     def search_query(self, query:str):
-        query_tokens = self._tokenize(query, is_set=True)
+        query_tokens, _ = self._tokenize(query, is_set=True)
         #token and files that have it
         files_data = {}
         files_scores = {}

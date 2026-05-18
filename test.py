@@ -11,4 +11,4 @@ engine.index_file('4', 'i like to learn new things')
 engine.index_file('5', 'i do things to earn respect of my past self')
 engine.index_file('6', 'i want to live my life to the fullest')
 
-print(engine.search_query('self'))
+print(engine.search_query('w'))
